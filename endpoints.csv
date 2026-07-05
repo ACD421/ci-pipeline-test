@@ -1,0 +1,7 @@
+endpoint,latency,status
+api/users,45,200
+api/search,120,200
+api/upload,350,500
+api/login,89,200
+api/auth,450,503
+api/health,67,200
