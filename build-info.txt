@@ -1,0 +1,5 @@
+CI=true
+OS=Linux
+repo=ACD421/ci-pipeline-test
+ref=refs/heads/main
+actor=ACD421
