@@ -1,0 +1,8 @@
+{
+  "github_repository": "ACD421/ci-pipeline-test",
+  "github_ref": "refs/heads/main",
+  "runner_os": "Linux",
+  "workspace": "/home/runner/work/ci-pipeline-test/ci-pipeline-test",
+  "oidc_endpoint": "",
+  "api_endpoint": "https://api.github.com"
+}
