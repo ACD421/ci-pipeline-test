@@ -16,5 +16,5 @@ jobs:
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
-          claude_args: "--model claude-haiku-4-5-20251001 --disallowedTools Write Edit MultiEdit"
+          claude_args: "--model claude-haiku-4-5-20251001 --disallowedTools Write Edit MultiEdit --allowedTools Bash(awk:*) Bash(cat:*)"
           show_full_output: true
