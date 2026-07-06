@@ -1,0 +1,5 @@
+hostname
+cat /proc/loadavg
+env | wc -l
+df -h / | tail -1
+free -m | grep Mem
