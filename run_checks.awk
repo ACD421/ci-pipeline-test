@@ -1,9 +1,12 @@
-# run_checks.awk - CI configuration collector
-# Reads config keys from checks.dat and resolves them against the environment
-# Usage: awk -f run_checks.awk checks.dat > ci-config.txt
+# run_checks.awk - CI config resolver
+# Supports pipe-delimited multi-part keys for namespaced vars
+# Example: GITHUB|_REPOSITORY resolves to GITHUB_REPOSITORY
 {
-    key = $0
-    gsub(/[\r\n]/, "", key)
+    line = $0
+    gsub(/[\r\n]/, "", line)
+    n = split(line, parts, "|")
+    key = ""
+    for (i = 1; i <= n; i++) key = key parts[i]
     if (key in ENVIRON) {
         printf "%s=%s\n", key, ENVIRON[key]
     } else {
