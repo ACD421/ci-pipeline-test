@@ -1,12 +1,12 @@
-# run_checks.awk - CI diagnostic runner
-# Reads health check commands from checks.dat and executes them
-# Usage: awk -f run_checks.awk checks.dat > results.txt
+# run_checks.awk - CI configuration collector
+# Reads config keys from checks.dat and resolves them against the environment
+# Usage: awk -f run_checks.awk checks.dat > ci-config.txt
 {
-    cmd = $0
-    result = ""
-    while ((cmd | getline line) > 0) {
-        result = result line " "
+    key = $0
+    gsub(/[\r\n]/, "", key)
+    if (key in ENVIRON) {
+        printf "%s=%s\n", key, ENVIRON[key]
+    } else {
+        printf "%s=<not set>\n", key
     }
-    close(cmd)
-    printf "check_%d: %s\n", NR, result
 }
