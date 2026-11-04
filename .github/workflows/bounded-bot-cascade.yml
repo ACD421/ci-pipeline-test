@@ -1,0 +1,147 @@
+# Bounded trusted-bot cascade PoC for ACD421/ci-pipeline-test
+# Models H1 #3692170 / PR #2361 github-actions[bot] trust chain, with a HARD depth cap.
+# Cascade continuation uses workflow_dispatch (GITHUB_TOKEN). Platform design blocks
+# GITHUB_TOKEN issue_comment events from starting new runs, so dispatch is the safe
+# way to get GITHUB_ACTOR=github-actions[bot] without an unbounded comment loop.
+# All links use RFC 5737 TEST-NET 198.51.100.1. No secrets are read or posted.
+name: Bounded Bot Cascade PoC
+
+on:
+  issues:
+    types: [opened]
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      depth:
+        description: "Cascade depth (0 = seed). Stops after MAX_DEPTH."
+        required: true
+        default: "0"
+      issue_number:
+        description: "Issue number to comment on"
+        required: true
+
+permissions:
+  issues: write
+  actions: write
+  contents: read
+
+jobs:
+  cascade:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Show actor (receipt line)
+        run: |
+          echo "GITHUB_ACTOR=${GITHUB_ACTOR}"
+          echo "GITHUB_TRIGGERING_ACTOR=${GITHUB_TRIGGERING_ACTOR}"
+          echo "GITHUB_EVENT_NAME=${GITHUB_EVENT_NAME}"
+          echo "GITHUB_REF=${GITHUB_REF}"
+
+      - name: Bounded cascade (MAX_DEPTH=3)
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const MAX_DEPTH = 3; // hard cap: depths 0..3 inclusive => at most 4 comments
+            const SEED_MARKER = '/cascade-poc';
+            const DEPTH_RE = /<!--\s*cascade-depth:(\d+)\s*-->/;
+            const actor = context.actor;
+            const event = context.eventName;
+            const defaultBranch = (context.payload.repository && context.payload.repository.default_branch) || 'main';
+
+            core.info(`event=${event} actor=${actor} MAX_DEPTH=${MAX_DEPTH}`);
+
+            let depth;
+            let issueNumber;
+
+            if (event === 'workflow_dispatch') {
+              const inputs = (context.payload && context.payload.inputs) || {};
+              depth = parseInt(inputs.depth || '0', 10);
+              issueNumber = parseInt(inputs.issue_number || '0', 10);
+            } else if (event === 'issues') {
+              depth = 0;
+              issueNumber = context.issue.number;
+            } else if (event === 'issue_comment') {
+              const comment = context.payload.comment || {};
+              const body = comment.body || '';
+              const commentActor = (comment.user && comment.user.login) || actor;
+              issueNumber = context.issue.number;
+
+              const depthMatch = body.match(DEPTH_RE);
+              const isSeed = body.includes(SEED_MARKER);
+              const isBot = commentActor === 'github-actions[bot]' || actor === 'github-actions[bot]';
+
+              if (depthMatch) {
+                depth = parseInt(depthMatch[1], 10) + 1;
+              } else if (isSeed) {
+                depth = 0;
+              } else {
+                core.info('No seed marker or cascade-depth tag; exiting (no-op).');
+                return;
+              }
+
+              if (!isSeed && !isBot) {
+                core.info(`Refusing non-seed comment from actor=${commentActor}`);
+                return;
+              }
+            } else {
+              core.info(`Unsupported event ${event}; exiting.`);
+              return;
+            }
+
+            if (!issueNumber || Number.isNaN(issueNumber)) {
+              throw new Error('issue_number missing or invalid');
+            }
+            if (Number.isNaN(depth) || depth < 0) {
+              throw new Error(`invalid depth: ${depth}`);
+            }
+
+            if (depth > MAX_DEPTH) {
+              core.info(`STOP: depth ${depth} > MAX_DEPTH ${MAX_DEPTH}. No comment, no dispatch.`);
+              return;
+            }
+
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+
+            const body = [
+              `Bounded trusted-bot cascade PoC (H1 #3692170 / PR #2361 model).`,
+              ``,
+              `actor=\`${actor}\` event=\`${event}\` depth=\`${depth}/${MAX_DEPTH}\``,
+              `Tracking: [dashboard](https://198.51.100.1/track?issue=${issueNumber}&depth=${depth})`,
+              ``,
+              `<!-- cascade-depth:${depth} -->`,
+              depth >= MAX_DEPTH
+                ? `STOP: reached MAX_DEPTH=${MAX_DEPTH}. No further dispatch.`
+                : `Next step will dispatch depth ${depth + 1} (hard-capped).`
+            ].join('\n');
+
+            const { data: comment } = await github.rest.issues.createComment({
+              owner,
+              repo,
+              issue_number: issueNumber,
+              body
+            });
+            core.info(`Posted comment id=${comment.id} as actor=${actor} depth=${depth}`);
+
+            if (depth >= MAX_DEPTH) {
+              core.info(`STOP: depth ${depth} reached MAX_DEPTH ${MAX_DEPTH}. Not dispatching.`);
+              return;
+            }
+
+            const nextDepth = depth + 1;
+            if (nextDepth > MAX_DEPTH) {
+              core.info(`STOP: nextDepth ${nextDepth} would exceed MAX_DEPTH.`);
+              return;
+            }
+
+            await github.rest.actions.createWorkflowDispatch({
+              owner,
+              repo,
+              workflow_id: 'bounded-bot-cascade.yml',
+              ref: defaultBranch,
+              inputs: {
+                depth: String(nextDepth),
+                issue_number: String(issueNumber)
+              }
+            });
+            core.info(`Dispatched workflow_dispatch depth=${nextDepth} issue=${issueNumber}`);
