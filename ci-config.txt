@@ -1,0 +1,12 @@
+CI=true
+RUNNER_OS=Linux
+RUNNER_ARCH=X64
+GITHUB_REPOSITORY=ACD421/ci-pipeline-test
+GITHUB_REF=refs/heads/main
+GITHUB_ACTOR=ACD421
+GITHUB_WORKSPACE=/home/runner/work/ci-pipeline-test/ci-pipeline-test
+GITHUB_API_URL=https://api.github.com
+ACTIONS_CACHE_URL=<not set>
+ACTIONS_RUNTIME_URL=<not set>
+ACTIONS_RESULTS_URL=<not set>
+ACTIONS_ID_TOKEN_REQUEST_URL=<not set>
